@@ -42,10 +42,17 @@
 ผู้เล่นต้องสำรวจที่ทำงานหลายชั้นยามค่ำคืน ใช้ลิฟต์และบันไดเดินทาง ค้นหาของส่วนตัว 9 ชิ้นตามลำดับ แล้วหากุญแจเพื่อออกทางประตู
 ระหว่างทางจะมี "เธอ" คอยตามหลอก ทั้งโผล่จากเพดาน คลานไล่ตามบนฝ้า เดินผ่านในความมืด และไล่ล่าเมื่อหยิบของบางชิ้น
 
+### ภาพในเกม
+
+| Intro และวิธีเล่น | แผงภารกิจ (บอกชั้นของชิ้นที่ต้องหา) |
+|---|---|
+| <img src="docs/screenshot-intro.jpg" alt="หน้า Intro พร้อมสรุปวิธีเล่น" width="420"> | <img src="docs/screenshot-mission.png" alt="แผงภารกิจมุมซ้ายบน บอกชิ้นที่ต้องหาและชั้น" width="420"> |
+
 ### ระบบที่พัฒนาในโปรเจกต์นี้
 
 **เกมเพลย์**
-- **ระบบภารกิจ** — เก็บของ 9 ชิ้นตามลำดับ มีข้อความบอกชิ้นต่อไปและความคืบหน้า (x/9) เก็บครบแล้วปลดล็อกทางออกและเข้าสู่ฉากจบ
+- **ระบบภารกิจ** — เก็บของ 9 ชิ้นตามลำดับ แผงมุมซ้ายบนบอกชิ้นที่ต้องหา อยู่ชั้นไหน และความคืบหน้า (x/9) เก็บครบชั้นแล้วมีข้อความบอกให้ขึ้นลิฟต์ไปชั้นถัดไป เก็บครบทุกชิ้นแล้วปลดล็อกทางออกและเข้าสู่ฉากจบ
+- **Intro สำหรับผู้เล่นใหม่** — เล่าเรื่องพร้อมสรุปวิธีเล่น (ตามปุ่มของคอมพิวเตอร์หรือมือถือ) กดครั้งแรกแสดงข้อความทั้งหมด กดครั้งที่สองเริ่มเกม ข้อความขยายตามขนาดจอ
 - **ระบบโต้ตอบ** — ยิง Raycast จากกลางจอ คลิกเพื่อเปิดประตู/กดปุ่ม กดค้างเพื่อถือของ กด E เพื่อเก็บหรือกิน
 - **ลิฟต์ที่ทำงานได้จริง** — กดเรียกจากหน้าชั้นหรือกดในห้องลิฟต์ จอแสดงชั้นเปลี่ยนตามความสูงจริง ประตูปิดอัตโนมัติและรอถ้ามีผู้เล่นยืนขวาง
 - **ไฟฉาย** ที่หันตามมุมกล้อง
@@ -129,10 +136,17 @@ Unity 6 · C# · Universal Render Pipeline (URP) · Cinemachine · Input System 
 Explore your multi-floor workplace at night, using a working elevator and the stairs. Find your 9 belongings in order, grab the key and get out through the exit.
 Along the way, "she" haunts you: dropping from the ceiling, crawling after you across it, walking past in the dark, and chasing you down when you pick up certain items.
 
+### Screenshots
+
+| Intro with how-to-play | Objective panel (shows the item's floor) |
+|---|---|
+| <img src="docs/screenshot-intro.jpg" alt="Intro screen with the how-to-play summary" width="420"> | <img src="docs/screenshot-mission.png" alt="Top-left objective panel showing the item and its floor" width="420"> |
+
 ### Features built in this project
 
 **Gameplay**
-- **Mission system** — collect 9 items in sequence, with next-item prompts and an x/9 progress counter. Collecting everything unlocks the exit and triggers the ending.
+- **Mission system** — collect 9 items in sequence. A top-left panel shows the current item, which floor it is on and an x/9 progress counter; finishing a floor tells the player to take the elevator to the next one. Collecting everything unlocks the exit and triggers the ending.
+- **New-player intro** — the story is followed by a short how-to-play summary (desktop or mobile wording). The first press reveals the whole text, the second starts the game, and the text scales with the screen size.
 - **Interaction system** — raycast from the screen center: click to open doors or press buttons, hold to carry objects, press E to pick up or eat.
 - **Working elevator** — call it from any floor or use the cabin panel. The floor display follows the cabin's real height, and the doors close automatically but wait while the player stands in the way.
 - **Flashlight** that follows the camera direction.

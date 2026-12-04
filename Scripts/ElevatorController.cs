@@ -193,7 +193,12 @@ public AudioSource moveSound;      // เสียงลิฟต์เคลื
     void SetDoors(FloorDoor hallDoor, bool open)
     {
         if (open) autoCloseTimer = 0f;   // สั่งเปิดทุกครั้ง เริ่มนับเวลาปิดใหม่
-        if (doorSound != null) doorSound.Play();
+
+        // เล่นเสียงเฉพาะตอนประตูเปลี่ยนสถานะจริง (เปิด->ปิด หรือ ปิด->เปิด)
+        // เพราะตอนรอประตูปิดก่อนออกตัว Update เรียกฟังก์ชันนี้ทุกเฟรม ถ้าเล่นทุกครั้งเสียงจะถูกเริ่มใหม่ทุกเฟรม
+        bool changes = (hallDoor != null && hallDoor.WantOpen != open)
+                    || (cabinDoor != null && cabinDoor.WantOpen != open);
+        if (changes && doorSound != null) doorSound.Play();
         if (hallDoor != null) hallDoor.SetOpen(open);
         if (cabinDoor != null) cabinDoor.SetOpen(open);
     }

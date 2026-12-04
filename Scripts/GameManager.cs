@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 using System.Collections;
 using UnityEngine.SceneManagement;
@@ -16,6 +17,8 @@ public class GameManager : MonoBehaviour
 
     [Header("ตั้งค่าภารกิจ")]
     public string[] itemsToFind = new string[9];
+    [Tooltip("ชั้นที่ของแต่ละชิ้นอยู่ เรียงตรงกับ itemsToFind (ชั้น 1 = ชั้นล่างสุดตามจอลิฟต์)\nถ้าจำนวนไม่ตรงกับ itemsToFind จะไม่แสดงชั้นเลย (กันบอกชั้นผิด)")]
+    public int[] itemFloors = { 1, 1, 2, 2, 3, 3, 4, 4, 5 };
     
     [Header("ระบบผีหลอก (Ghost System)")]
     public GameObject ghost;
@@ -45,11 +48,20 @@ public class GameManager : MonoBehaviour
 
     [Header("ข้อความ Intro (ชิดซ้ายของจอ)")]
     [Range(0f, 0.5f)] public float introLeftMargin = 0.06f;  // ระยะจากขอบซ้าย (สัดส่วนของจอ)
-    [Range(0.3f, 0.9f)] public float introRightEdge = 0.58f; // ขอบขวาของกล่องข้อความ (ไม่ให้ทับป้ายปุ่มควบคุม)
+    [Range(0.3f, 0.9f)] public float introRightEdge = 0.85f; // ขอบขวาของกล่องข้อความ (สัดส่วนของจอ)
+
+    [Header("ขนาดตัวอักษร (อ้างอิงจอ 1920x1080 แล้วขยาย/ย่อตามจอจริง)")]
+    public float introFontSize = 44f;    // ข้อความ Intro (ย่อเองถ้ายาวเกินกล่อง)
+    public float alertFontSize = 56f;    // ข้อความแจ้งเตือนกลางจอ เช่น "ชิ้นต่อไป: ..."
+    public float missionFontSize = 36f;  // ภารกิจมุมซ้ายบน
 
     // เก็บค่าเดิมของ centerText ไว้คืนหลังจบ Intro (ข้อความแจ้งเตือนกลางจอยังอยู่ตรงกลางเหมือนเดิม)
     Vector2 ctAnchorMin, ctAnchorMax, ctOffsetMin, ctOffsetMax, ctPivot;
     TextAlignmentOptions ctAlignment;
+    bool ctAutoSize;
+    float ctFontSize;
+
+    GameObject missionPanel; // พื้นหลังของภารกิจมุมจอ (ข้อความภารกิจอยู่ข้างใน)
 
     [Header("ฉากจบ (เปิดประตูทางออกหลังเก็บของครบ)")]
     [TextArea(3, 8)]
@@ -91,7 +103,8 @@ public class GameManager : MonoBehaviour
         if (ghost != null) ghost.SetActive(false);
         Time.timeScale = 0f; 
         isGameStarted = false;
-        cornerMissionText.gameObject.SetActive(false); // ซ่อนภารกิจมุมจอก่อน
+        SetupHudText();          // ให้ข้อความในฉากขยายตามจอ (ต้องทำก่อน Intro เก็บค่าตำแหน่งเดิม)
+        ShowMission(false);      // ซ่อนภารกิจมุมจอก่อน
 
 #if ENABLE_INPUT_SYSTEM
         playerInput = FindFirstObjectByType<PlayerInput>();
@@ -126,11 +139,11 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // เริ่มโชว์ข้อความ "เมื่อคุณตื่นขึ้นมาในตึกร้าง..." พร้อมป้ายปุ่มควบคุม
+    // เริ่มโชว์ข้อความ Intro (ไม่โชว์ป้ายปุ่มควบคุม: ผู้เล่นเปิดดูเองได้จากปุ่ม MOVE / ปุ่ม H / เมนูหยุดเกม)
     void BeginIntro()
     {
         menu.HideMenu();
-        menu.ShowControls(true);
+        menu.ShowControls(false); // ปิดไว้ แม้ผู้เล่นจะเปิดป้ายค้างจากปุ่ม MOVE ก่อนกด START
         centerText.gameObject.SetActive(true);
         SetIntroLayout(true);
         isIntroShowing = true;
@@ -167,12 +180,18 @@ public class GameManager : MonoBehaviour
             ctAnchorMin = rt.anchorMin; ctAnchorMax = rt.anchorMax;
             ctOffsetMin = rt.offsetMin; ctOffsetMax = rt.offsetMax;
             ctPivot = rt.pivot; ctAlignment = centerText.alignment;
+            ctAutoSize = centerText.enableAutoSizing; ctFontSize = centerText.fontSize;
 
             rt.anchorMin = new Vector2(introLeftMargin, 0.08f);
             rt.anchorMax = new Vector2(introRightEdge, 0.92f);
             rt.pivot = new Vector2(0.5f, 0.5f);
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             centerText.alignment = TextAlignmentOptions.MidlineLeft;
+
+            // ข้อความ Intro ยาว: ใช้ขนาดเต็มก่อน แล้วค่อยย่อเองถ้าล้นกล่อง (จอเตี้ย/มือถือ)
+            centerText.enableAutoSizing = true;
+            centerText.fontSizeMax = introFontSize;
+            centerText.fontSizeMin = 24f;
         }
         else
         {
@@ -180,7 +199,146 @@ public class GameManager : MonoBehaviour
             rt.pivot = ctPivot;
             rt.offsetMin = ctOffsetMin; rt.offsetMax = ctOffsetMax;
             centerText.alignment = ctAlignment;
+            centerText.enableAutoSizing = ctAutoSize;
+            centerText.fontSize = ctFontSize;
         }
+    }
+
+    // Canvas ในฉากตั้งเป็นขนาดพิกเซลคงที่ ตัวหนังสือ 15px จึงเล็กมากบนจอใหญ่/มือถือ
+    // ตั้งให้ขยายตามจอแบบเดียวกับเมนู (1920x1080) แล้วกำหนดขนาด/ตำแหน่งข้อความใหม่จากโค้ด
+    void SetupHudText()
+    {
+        Canvas canvas = centerText.canvas != null ? centerText.canvas.rootCanvas : null;
+        CanvasScaler scaler = canvas != null ? canvas.GetComponent<CanvasScaler>() : null;
+        if (scaler != null)
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        // ข้อความแจ้งเตือนกลางจอ: กล่องกว้างพอสำหรับตัวใหญ่ และอยู่เหนือจุดเล็งเล็กน้อย
+        RectTransform crt = centerText.rectTransform;
+        crt.anchorMin = crt.anchorMax = new Vector2(0.5f, 0.5f);
+        crt.pivot = new Vector2(0.5f, 0.5f);
+        crt.sizeDelta = new Vector2(1500f, 400f);
+        crt.anchoredPosition = new Vector2(0f, 120f);
+        centerText.enableAutoSizing = false;
+        centerText.fontSize = alertFontSize;
+        centerText.textWrappingMode = TextWrappingModes.Normal;
+        centerText.alignment = TextAlignmentOptions.Center;
+
+        // ภารกิจมุมซ้ายบน: ใส่ไว้ในแผงพื้นหลังมืด ขนาดแผงปรับตามความยาวข้อความ
+        missionPanel = new GameObject("MissionPanel", typeof(RectTransform), typeof(Image),
+            typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+        var prt = (RectTransform)missionPanel.transform;
+        prt.SetParent(cornerMissionText.transform.parent, false);
+        prt.SetSiblingIndex(cornerMissionText.transform.GetSiblingIndex());
+        prt.anchorMin = prt.anchorMax = new Vector2(0f, 1f);
+        prt.pivot = new Vector2(0f, 1f);
+        prt.anchoredPosition = new Vector2(40f, -40f);
+
+        var bg = missionPanel.GetComponent<Image>();
+        bg.sprite = UIIconFactory.RoundedRect();
+        bg.type = Image.Type.Sliced;
+        bg.color = new Color(0f, 0f, 0f, 0.55f);
+        bg.raycastTarget = false;
+
+        var layout = missionPanel.GetComponent<HorizontalLayoutGroup>();
+        layout.padding = new RectOffset(28, 28, 16, 18);
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+
+        var fitter = missionPanel.GetComponent<ContentSizeFitter>();
+        fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+        cornerMissionText.rectTransform.SetParent(prt, false);
+        cornerMissionText.enableAutoSizing = false;
+        cornerMissionText.fontSize = missionFontSize;
+        cornerMissionText.textWrappingMode = TextWrappingModes.NoWrap;
+        cornerMissionText.alignment = TextAlignmentOptions.TopLeft;
+        cornerMissionText.gameObject.SetActive(true); // การซ่อน/แสดงทำที่แผงแทน (ShowMission)
+    }
+
+    void ShowMission(bool show)
+    {
+        if (missionPanel != null) missionPanel.SetActive(show);
+        else cornerMissionText.gameObject.SetActive(show);
+    }
+
+    // ข้อความ "วิธีเล่น" ต่อท้าย Intro (มือถือจะบอกปุ่มบนจอแทนคีย์บอร์ด)
+    string HowToPlayText()
+    {
+        string b = Glyph('•', "-") + " "; // ฟอนต์ไม่มีจุด ใช้ขีดแทน
+        string collect = UseMobileControls ? "เล็งจุดกลางจอไปที่ของ แล้วแตะปุ่ม \"เก็บ\"" : "เล็งจุดกลางจอไปที่ของ แล้วกด E เพื่อเก็บ";
+        string keys = UseMobileControls ? "ปุ่ม II หยุดเกม / ดูปุ่มควบคุม" : "กด H ดูปุ่มควบคุม / ESC หยุดเกม";
+        string floors = FloorSummaryText();
+        return "<b>วิธีเล่น</b>\n"
+            + b + "หาของทีละชิ้นตามลำดับ ดูชิ้นที่ต้องหาได้ที่มุมซ้ายบน\n"
+            + (floors != null ? b + floors + "\n" : "")
+            + b + collect + "\n"
+            + b + "ครบ " + itemsToFind.Length + " ชิ้น ประตูทางออกจะเปิด\n"
+            + b + keys;
+    }
+
+    // ใช้ตัวอักษรพิเศษถ้าฟอนต์มี ไม่งั้นใช้ตัวสำรอง (กันขึ้นเป็นกล่องสี่เหลี่ยม)
+    string Glyph(char c, string fallback)
+    {
+        return centerText.font != null && centerText.font.HasCharacter(c, true, true) ? c.ToString() : fallback;
+    }
+
+    // ================= ชั้นของแต่ละชิ้น =================
+    // ข้อมูลชั้นใช้ได้เมื่อจำนวนตรงกับรายการของ และทุกค่าเป็นเลขชั้นที่มากกว่า 0
+    bool HasFloorData()
+    {
+        if (itemFloors == null || itemFloors.Length != itemsToFind.Length || itemFloors.Length == 0) return false;
+        foreach (int f in itemFloors) if (f <= 0) return false;
+        return true;
+    }
+
+    // ชั้นของชิ้นที่ index (0 = ไม่รู้ / ไม่แสดง)
+    int FloorOf(int index)
+    {
+        if (!HasFloorData() || index < 0 || index >= itemFloors.Length) return 0;
+        return itemFloors[index];
+    }
+
+    // สรุปสั้นๆ สำหรับ Intro เช่น "ของอยู่ชั้นละ 2 ชิ้น (ชั้น 1–4) ลูกกุญแจอยู่ชั้น 5 ใช้ลิฟต์ขึ้นไป"
+    // ถ้ารูปแบบไม่ใช่ "ชั้นละเท่าๆ กัน + ชิ้นสุดท้ายอยู่ชั้นบนสุดชิ้นเดียว" จะใช้ประโยคทั่วไปแทน (ไม่บอกตัวเลขผิด)
+    string FloorSummaryText()
+    {
+        if (!HasFloorData()) return null;
+
+        int n = itemFloors.Length;
+        int lastFloor = itemFloors[n - 1];
+        string general = "ของอยู่หลายชั้น ดูว่าอยู่ชั้นไหนได้ที่มุมซ้ายบน ใช้ลิฟต์ขึ้นลง";
+        if (n < 2) return general;
+
+        // ชิ้นสุดท้ายต้องอยู่ชั้นบนสุดชั้นเดียว และไม่มีชิ้นอื่นอยู่ชั้นนั้น
+        for (int i = 0; i < n - 1; i++)
+            if (itemFloors[i] >= lastFloor) return general;
+
+        // ชิ้นที่เหลือ: ชั้นต้องเรียงต่อกันไม่ข้าม และมีจำนวนชิ้นเท่ากันทุกชั้น
+        int firstFloor = itemFloors[0];
+        int perFloor = 0, count = 0, floor = firstFloor;
+        for (int i = 0; i < n - 1; i++)
+        {
+            if (itemFloors[i] == floor) { count++; continue; }
+            if (itemFloors[i] != floor + 1) return general;      // ข้ามชั้น หรือเรียงย้อน
+            if (perFloor == 0) perFloor = count;
+            else if (count != perFloor) return general;          // ชั้นละไม่เท่ากัน
+            floor = itemFloors[i]; count = 1;
+        }
+        if (perFloor == 0) perFloor = count;
+        else if (count != perFloor) return general;
+        int topFloorOfOthers = floor;
+
+        string range = firstFloor == topFloorOfOthers
+            ? "ชั้น " + firstFloor
+            : "ชั้น " + firstFloor + Glyph('–', "-") + topFloorOfOthers;
+        return "ของอยู่ชั้นละ " + perFloor + " ชิ้น (" + range + ") "
+            + itemsToFind[n - 1] + "อยู่ชั้น " + lastFloor + " ใช้ลิฟต์ขึ้นไป";
     }
 
     void SetPlayerControl(bool on)
@@ -215,7 +373,10 @@ public class GameManager : MonoBehaviour
 
             if (isPressed)
             {
-                StartGame();
+                // กดครั้งแรกระหว่างที่ข้อความยังพิมพ์ไม่จบ = แสดงข้อความทั้งหมดทันที (ให้อ่านวิธีเล่นก่อน)
+                // กดอีกครั้งหลังข้อความครบแล้ว จึงเริ่มเกม
+                if (introRoutine != null) RevealIntroText();
+                else StartGame();
             }
         }
 
@@ -290,7 +451,7 @@ public class GameManager : MonoBehaviour
         yield return new WaitForSeconds(endingDelay); // ให้เห็นประตูเปิดออกก่อน
 
         if (ghost != null) ghost.SetActive(false);
-        cornerMissionText.gameObject.SetActive(false);
+        ShowMission(false);
         centerText.gameObject.SetActive(false);
         Time.timeScale = 0f;
 
@@ -392,7 +553,7 @@ public class GameManager : MonoBehaviour
     IEnumerator TypeIntroText()
     {
         // 1. จัดเตรียมข้อความและซ่อมสระไทยให้เสร็จสมบูรณ์
-        string fullMessage = FixThaiText(introMessage + "\n\n(ชิ้นแรกที่ต้องหา: " + itemsToFind[0] + ")\n\n" + (UseMobileControls ? "[แตะหน้าจอเพื่อเริ่มเกม]" : "[กดปุ่มใดๆ เพื่อเริ่มเกม]"));
+        string fullMessage = FixThaiText(introMessage + "\n\n" + HowToPlayText() + "\n\n(ชิ้นแรกที่ต้องหา: " + itemsToFind[0] + ")\n\n" + (UseMobileControls ? "[แตะหน้าจอเพื่อเริ่มเกม]" : "[กดปุ่มใดๆ เพื่อเริ่มเกม]"));
         
         // 2. โยนข้อความทั้งหมดใส่ TextMeshPro ในครั้งเดียว (เพื่อให้มันอ่าน Tag voffset ได้สมบูรณ์)
         centerText.text = fullMessage;
@@ -412,6 +573,14 @@ public class GameManager : MonoBehaviour
             if (i > 0) PlayTypeSound(centerText.textInfo.characterInfo[i - 1].character); // เสียงพิมพ์ดีดของตัวที่เพิ่งขึ้น
             yield return new WaitForSecondsRealtime(0.05f); // ความเร็วในการพิมพ์
         }
+        introRoutine = null; // พิมพ์จบแล้ว: กดปุ่มครั้งถัดไปจะเริ่มเกม
+    }
+
+    // ข้ามการพิมพ์ทีละตัว แล้วโชว์ข้อความ Intro ทั้งหมด (รวม "[กดปุ่มใดๆ เพื่อเริ่มเกม]")
+    void RevealIntroText()
+    {
+        if (introRoutine != null) { StopCoroutine(introRoutine); introRoutine = null; }
+        centerText.maxVisibleCharacters = 99999;
     }
 
     void StartGame()
@@ -433,14 +602,18 @@ public class GameManager : MonoBehaviour
         Cursor.visible = false;
 
         // เปิดข้อความภารกิจมุมจอ
-        cornerMissionText.gameObject.SetActive(true); 
+        ShowMission(true);
         UpdateCornerMissionUI();
     }
 
+    // ชื่อของชิ้นที่ต้องหาตอนนี้ (null = เก็บครบแล้ว) ให้ PlayerInteractor ใช้บอกผู้เล่นตอนหยิบผิดชิ้น
+    public string CurrentItemName => currentIndex < itemsToFind.Length ? itemsToFind[currentIndex] : null;
+
     // เปลี่ยนจาก void เป็น bool เพื่อให้มันตอบกลับได้ว่า "เก็บถูกชิ้นไหม"
-    public bool CollectItem(string collectedName) 
+    public bool CollectItem(string collectedName)
     {
         if (!isGameStarted) return false; // เปลี่ยนเป็น return false;
+        if (currentIndex >= itemsToFind.Length) return false; // เก็บครบแล้ว (กัน index เกินขนาดรายการ)
 
         if (collectedName == itemsToFind[currentIndex])
         {
@@ -456,12 +629,24 @@ public class GameManager : MonoBehaviour
             if (currentIndex < itemsToFind.Length)
             {
                 UpdateCornerMissionUI();
-                // ครอบ FixThaiText ตรงนี้
-                ShowCenterAlert(FixThaiText("ชิ้นต่อไป: " + itemsToFind[currentIndex])); 
+
+                // ชิ้นต่อไปอยู่คนละชั้น: บอกให้ใช้ลิฟต์ไปชั้นนั้น
+                int prevFloor = FloorOf(currentIndex - 1);
+                int nextFloor = FloorOf(currentIndex);
+                if (prevFloor > 0 && nextFloor > 0 && nextFloor != prevFloor)
+                {
+                    string dir = nextFloor > prevFloor ? "ขึ้น" : "ลง";
+                    ShowCenterAlert(FixThaiText("ชั้นนี้ครบแล้ว...\n" + dir + "ลิฟต์ไปชั้น " + nextFloor + ": " + itemsToFind[currentIndex]));
+                }
+                else
+                {
+                    ShowCenterAlert(FixThaiText("ชิ้นต่อไป: " + itemsToFind[currentIndex]));
+                }
             }
             else
             {
-                cornerMissionText.text = FixThaiText("ภารกิจ: หาทางออก!");
+                cornerMissionText.text = FixThaiText("ภารกิจ: <color=#FFD24D>หาทางออก!</color>\n"
+                    + "<size=70%><color=#C8C8C8>ของครบแล้ว รีบไปเปิดประตูทางออก</color></size>");
                 ShowCenterAlert(FixThaiText("ได้กุญแจแล้ว! รีบหนี!!"));
                 
                 // วนลูปปลดล็อกประตูทางออกทุกบาน (ทั้งซ้ายและขวา)
@@ -482,7 +667,12 @@ public class GameManager : MonoBehaviour
 
     void UpdateCornerMissionUI()
     {
-      cornerMissionText.text = FixThaiText("ภารกิจ: " + itemsToFind[currentIndex] + " (" + (currentIndex + 1) + "/9)"); 
+        string hint = UseMobileControls ? "เล็งแล้วแตะปุ่ม \"เก็บ\"" : "เล็งแล้วกด E เพื่อเก็บ";
+        int floor = FloorOf(currentIndex);
+        if (floor > 0) hint = "อยู่ชั้น " + floor + " " + Glyph('·', "-") + " " + hint;
+        cornerMissionText.text = FixThaiText("ภารกิจ " + (currentIndex + 1) + "/" + itemsToFind.Length
+            + ": <color=#FFD24D>" + itemsToFind[currentIndex] + "</color>\n"
+            + "<size=70%><color=#C8C8C8>" + hint + "</color></size>");
     }
 
     // ฟังก์ชันสำหรับโชว์ข้อความเตือนชั่วคราวกลางจอตอนเก็บของได้
