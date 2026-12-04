@@ -21,13 +21,33 @@ public class GameManager : MonoBehaviour
     public int[] itemFloors = { 1, 1, 2, 2, 3, 3, 4, 4, 5 };
     
     [Header("ระบบผีหลอก (Ghost System)")]
+    [Tooltip("ผีหันตาม: เก็บของได้ทุกครั้ง ผีจะไปยืนรอกลางโถงลิฟต์ของชั้นนั้น แล้วหายไปเมื่อผู้เล่นมองค้างหรือเดินเข้าใกล้")]
     public GameObject ghost;
+    [Tooltip("จุดโผล่ที่วางเอง เรียงตาม itemsToFind (ช่องว่าง = ใช้กลางโถงลิฟต์ของชั้นนั้นอัตโนมัติ)")]
     public Transform[] ghostSpawnPoints;
+    [Tooltip("ถ้าผีจะโผล่ในจุดที่ผู้เล่นมองเห็นอยู่ หรือมีผีตัวอื่นกำลังหลอกอยู่ ให้รอได้นานสุดกี่วินาที (เกินนี้ = ไม่โผล่รอบนี้)")]
+    public float ghostWaitLimit = 20f;
+    Coroutine turningGhostRoutine;
 
     [Header("ประตูทางออก (Exit Doors)")]
     public InteractableProp[] exitDoors;
 
+    [Header("เกิดใหม่หลังตาย")]
+    [Tooltip("ระยะยืนห่างจากประตูลิฟต์ตอนเกิดใหม่ (เมตร)")]
+    public float respawnDistanceFromElevator = 1.5f;
+    public string respawnMessage = "ลองอีกครั้ง...";
+
     private int currentIndex = 0;
+
+    // จุดเกิดใหม่หลังตาย: จำจำนวนของที่เก็บแล้วไว้ข้ามการโหลดฉาก (static ไม่หายตอนโหลดฉาก แต่หายเมื่อปิด/รีเฟรชหน้าเว็บ)
+    // -1 = ไม่มีจุดเกิดใหม่ (เริ่มเกมใหม่ทั้งหมดตามปกติ)
+    static int checkpointIndex = -1;
+    // โปรเจกต์ปิด Reload Domain ไว้: ค่า static ค้างข้ามรอบกด Play ใน Editor ได้ จึงล้างทุกครั้งที่เริ่ม Play
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { checkpointIndex = -1; }
+    bool isRespawn; // ฉากรอบนี้คือการเกิดใหม่หลังตาย (ข้ามเมนูและ Intro)
+    int respawnFloor;
+
     private bool isGameStarted = false; // ตัวเช็คว่าเกมเริ่มหรือยัง
     private bool isIntroShowing = false; // กำลังโชว์ข้อความ Intro อยู่ (รอกดปุ่มเริ่มเกม)
     private int introStartFrame;         // เฟรมที่เริ่มโชว์ Intro (กันไม่ให้การกดปุ่มเมนูข้าม Intro ไปเลย)
@@ -85,6 +105,9 @@ public class GameManager : MonoBehaviour
     public float Progress => itemsToFind.Length == 0 ? 0f : Mathf.Clamp01((float)currentIndex / itemsToFind.Length); // 0 = ยังไม่เก็บ, 1 = เก็บครบ
     public bool IsPlaying => isGameStarted && !isPaused && !isEnding;
     public bool IsEnding => isEnding;   // ใช้ตรวจว่าเมาส์หลุดล็อกบนเว็บ (กด ESC ในเบราว์เซอร์)
+    // เฟรมที่เพิ่งให้ผู้เล่นควบคุมได้ (เริ่มเกม/เล่นต่อ) ระบบโต้ตอบจะไม่รับคลิกในเฟรมนี้
+    // ไม่งั้นคลิกเดียวกับที่กดเริ่มเกม อาจไปหยิบของหรือเปิดประตูด้วย (แล้วแต่ลำดับการรันสคริปต์)
+    public int ControlsEnabledFrame { get; private set; } = -1;
 
     GameMenuUI menu;
     Behaviour cinemachineBrain;   // ปิดชั่วคราวตอนใช้มุมกล้องเมนู
@@ -96,6 +119,173 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         instance = this;
+
+        // เกิดใหม่หลังตาย: ทำใน Awake (ก่อน Start ของทุกสคริปต์) เพื่อให้ฉากผีที่ผูกกับของ
+        // เห็นตั้งแต่ Start ว่าของชิ้นนั้นถูกเก็บไปแล้ว และไม่โผล่ขึ้นมาเอง
+        if (checkpointIndex >= 0)
+        {
+            isRespawn = true;
+            currentIndex = Mathf.Clamp(checkpointIndex, 0, itemsToFind.Length);
+            checkpointIndex = -1; // ใช้ครั้งเดียว: ถ้าโหลดฉากด้วยเหตุอื่นจะเริ่มใหม่ตามปกติ
+            HideCollectedItems();
+            respawnFloor = FloorOf(Mathf.Min(currentIndex, itemsToFind.Length - 1));
+            PlacePlayerAtFloor(respawnFloor); // หันหน้าให้ถูกก่อน Start ของตัวละคร (มันอ่านทิศกล้องตอน Start)
+        }
+    }
+
+    // ซ่อนของภารกิจที่เก็บไปแล้วก่อนตาย (ของที่ยังไม่ได้เก็บอยู่ที่เดิมตามฉาก)
+    void HideCollectedItems()
+    {
+        foreach (var prop in FindObjectsByType<InteractableProp>(FindObjectsSortMode.None))
+        {
+            if (!prop.isQuestItem || string.IsNullOrEmpty(prop.questItemName)) continue;
+            int i = System.Array.IndexOf(itemsToFind, prop.questItemName);
+            if (i >= 0 && i < currentIndex) prop.gameObject.SetActive(false);
+        }
+    }
+
+    // วางผู้เล่นหน้าลิฟต์ของชั้นนั้น (ชั้น 1 = ชั้นล่างสุด) หันหน้าออกจากลิฟต์
+    void PlacePlayerAtFloor(int floor)
+    {
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player == null || floor <= 0) return;
+
+        // ใช้ลิฟต์ตัวแรกตามชื่อ (เลือกตัวเดิมทุกครั้ง ไม่ขึ้นกับลำดับที่ Unity หาเจอ)
+        ElevatorController elevator = null;
+        foreach (var e in FindObjectsByType<ElevatorController>(FindObjectsSortMode.None))
+            if (elevator == null || string.CompareOrdinal(e.name, elevator.name) < 0) elevator = e;
+        if (!TryGetElevatorFront(elevator, floor, respawnDistanceFromElevator, out Vector3 spot, out Vector3 outDir)) return;
+        spot = SnapToFloor(spot);
+
+        var cc = player.GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false; // ปิดชั่วคราว ไม่งั้นย้ายตำแหน่งตรงๆ ไม่ได้
+        player.transform.SetPositionAndRotation(spot, Quaternion.LookRotation(outDir, Vector3.up));
+        if (cc != null) cc.enabled = true;
+    }
+
+    // จุดหน้าประตูลิฟต์ของชั้นนั้น (ห่างออกมา distance เมตร) และทิศ "ออกจากลิฟต์"
+    // spot.y = ระดับพื้นของประตู (ยังไม่ได้หาพื้นจริง ใช้ SnapToFloor ต่อ)
+    static bool TryGetElevatorFront(ElevatorController elevator, int floor, float distance, out Vector3 spot, out Vector3 outDir)
+    {
+        spot = Vector3.zero; outDir = Vector3.zero;
+        if (elevator == null || elevator.doors == null || floor <= 0 || floor > elevator.doors.Length || elevator.doors[floor - 1] == null) return false;
+
+        // ตำแหน่งจริงของประตู = กรอบของบานประตูที่มองเห็น (จุดหมุนของ object ประตูอยู่ห่างจากตัวบานมาก ใช้ไม่ได้)
+        Bounds doorBox = new Bounds();
+        bool hasDoor = false;
+        foreach (var rend in elevator.doors[floor - 1].GetComponentsInChildren<Renderer>())
+        {
+            if (!hasDoor) { doorBox = rend.bounds; hasDoor = true; }
+            else doorBox.Encapsulate(rend.bounds);
+        }
+        Collider cabinCol = elevator.GetComponent<Collider>();
+        if (!hasDoor || cabinCol == null) return false;
+
+        // ทิศ "ออกจากลิฟต์" = จากกลางตัวลิฟต์ไปทางบานประตู ปัดให้ตรงแกนของตัวลิฟต์ (หน้า/หลัง/ซ้าย/ขวา)
+        Vector3 toDoor = doorBox.center - cabinCol.bounds.center;
+        toDoor.y = 0f;
+        float best = float.MinValue;
+        Vector3 f = elevator.transform.forward, r = elevator.transform.right;
+        f.y = 0f; r.y = 0f;
+        foreach (Vector3 axis in new[] { f, -f, r, -r })
+        {
+            if (axis.sqrMagnitude < 0.0001f) continue;
+            float d = Vector3.Dot(toDoor, axis.normalized);
+            if (d > best) { best = d; outDir = axis.normalized; }
+        }
+        if (outDir == Vector3.zero) return false;
+
+        // ตรงกลางหน้าประตูลิฟต์ ห่างออกมา
+        spot = doorBox.center + outDir * distance;
+        spot.y = doorBox.min.y;
+        return true;
+    }
+
+    // ผีหันตามโผล่ที่จุดของชิ้นนั้น: รอให้ไม่มีผีตัวอื่นกำลังหลอก และผู้เล่นไม่ได้มองจุดนั้นอยู่ (ไม่ให้เห็นผีวาร์ปมาต่อหน้า)
+    IEnumerator ShowTurningGhost(int itemIndex)
+    {
+        Vector3 spot;
+        Quaternion rot = Quaternion.identity;
+        if (ghostSpawnPoints != null && itemIndex < ghostSpawnPoints.Length && ghostSpawnPoints[itemIndex] != null)
+        {
+            spot = ghostSpawnPoints[itemIndex].position;
+            rot = ghostSpawnPoints[itemIndex].rotation;
+        }
+        else if (!TryGetLobbyCenter(FloorOf(itemIndex), out spot)) yield break;
+
+        yield return null; // ให้ฉากผีที่ผูกกับของชิ้นนี้ (ผีห้อยตู้ ฯลฯ) เริ่มทำงานก่อน แล้วค่อยเช็คว่าเงียบอยู่ไหม
+        for (float waited = 0f; ; waited += Time.deltaTime)
+        {
+            bool otherScare = AmbienceManager.instance != null && AmbienceManager.instance.IsQuiet;
+            if (!otherScare && !CanPlayerSee(spot + Vector3.up * 1f)) break;
+            if (waited > ghostWaitLimit) yield break; // รอนานเกิน ข้ามรอบนี้
+            yield return null;
+        }
+
+        ghost.SetActive(false); // รีเซ็ต (เผื่อยังยืนอยู่จากชิ้นก่อน)
+        ghost.transform.position = spot;
+        GameObject player = GameObject.FindGameObjectWithTag("Player");
+        if (player != null)
+        {
+            Vector3 toPlayer = player.transform.position - spot;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 0.0001f) rot = Quaternion.LookRotation(toPlayer);
+        }
+        ghost.transform.rotation = rot;
+        if (ghost.GetComponent<GhostVanishWhenSeen>() == null) ghost.AddComponent<GhostVanishWhenSeen>();
+        ghost.SetActive(true);
+        turningGhostRoutine = null;
+    }
+
+    // กลางโถงลิฟต์ของชั้นนั้น = กึ่งกลางระหว่างหน้าประตูลิฟต์ทุกตัว (มีตัวเดียว = ห่างจากประตูออกมา 3 เมตร)
+    static bool TryGetLobbyCenter(int floor, out Vector3 spot)
+    {
+        spot = Vector3.zero;
+        int n = 0;
+        var elevators = FindObjectsByType<ElevatorController>(FindObjectsSortMode.None);
+        foreach (var e in elevators)
+        {
+            if (!TryGetElevatorFront(e, floor, elevators.Length > 1 ? 0f : 3f, out Vector3 front, out _)) continue;
+            spot += front;
+            n++;
+        }
+        if (n == 0) return false;
+        spot = SnapToFloor(spot / n);
+        return true;
+    }
+
+    // จุดนั้นอยู่ในจอและไม่มีอะไรบัง
+    static bool CanPlayerSee(Vector3 point)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return false;
+        Vector3 v = cam.WorldToViewportPoint(point);
+        if (v.z <= 0f || v.x < -0.1f || v.x > 1.1f || v.y < -0.1f || v.y > 1.1f) return false;
+        Vector3 from = cam.transform.position;
+        Vector3 dir = point - from;
+        return !Physics.Raycast(from, dir.normalized, dir.magnitude - 0.3f, ~0, QueryTriggerInteraction.Ignore);
+    }
+
+    // หาพื้นจริงใต้จุดนั้น (ยิงลงจากด้านบน) แล้วยกขึ้นเล็กน้อย
+    static Vector3 SnapToFloor(Vector3 spot)
+    {
+        if (Physics.Raycast(spot + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 4f, ~0, QueryTriggerInteraction.Ignore))
+            spot.y = hit.point.y;
+        spot.y += 0.05f;
+        return spot;
+    }
+
+    // ผีจับผู้เล่นได้: จำจุดเกิดใหม่แล้วโหลดฉาก (ของที่เก็บแล้วยังอยู่ ยกเว้น returnItem = ของที่ทำให้ผีไล่ จะถูกวางคืน)
+    public void RestartAfterDeath(string returnItem)
+    {
+        int cp = currentIndex;
+        int i = string.IsNullOrEmpty(returnItem) ? -1 : System.Array.IndexOf(itemsToFind, returnItem);
+        if (i >= 0 && i < cp) cp = i;
+        checkpointIndex = cp;
+
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     void Start()
@@ -128,7 +318,16 @@ public class GameManager : MonoBehaviour
         typeSource.spatialBlend = 0f;
         menu.Build(centerText != null ? centerText.font : null, FixThaiText, titleThai, gameSubtitle, titleColor, showStartMenu, UseMobileControls);
 
-        if (showStartMenu)
+        if (isRespawn)
+        {
+            // เกิดใหม่หลังตาย: ไม่ต้องผ่านเมนูและ Intro เข้าเกมเลย แล้วโชว์จอดำพร้อมข้อความก่อนค่อยๆ สว่าง
+            menu.HideMenu();
+            PlacePlayerAtFloor(respawnFloor); // วางซ้ำตอนนี้ที่ระบบฟิสิกส์พร้อมแน่นอน (หาพื้นจริงได้)
+            StartGame();
+            if (currentIndex >= itemsToFind.Length) UnlockExitAndShowEscapeMission(false);
+            StartCoroutine(menu.PlayRespawn(FixThaiText(RespawnText())));
+        }
+        else if (showStartMenu)
         {
             centerText.gameObject.SetActive(false); // ซ่อนข้อความ Intro ไว้ก่อน รอผู้เล่นกด START
             UseMenuCamera(true);
@@ -514,6 +713,7 @@ public class GameManager : MonoBehaviour
     void ResumeGame()
     {
         isPaused = false;
+        ControlsEnabledFrame = Time.frameCount; // คลิกปุ่ม "เล่นต่อ" ไม่ให้ไปโต้ตอบกับของในเกมด้วย
         Time.timeScale = 1f;
         AudioListener.pause = false;
         SetPlayerControl(true);
@@ -526,6 +726,7 @@ public class GameManager : MonoBehaviour
 
     void BackToMainMenu()
     {
+        checkpointIndex = -1; // กลับเมนูหลัก/จบเกม = เริ่มเกมใหม่ทั้งหมด
         Time.timeScale = 1f;
         AudioListener.pause = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); // โหลดฉากใหม่ = กลับไปหน้าเมนู
@@ -597,6 +798,7 @@ public class GameManager : MonoBehaviour
         if (menu != null) menu.ShowControls(false); // ซ่อนป้ายปุ่มควบคุม (กด H ดูซ้ำได้)
 
         // ให้ผู้เล่นควบคุมตัวละครได้ และล็อกเมาส์ไว้กลางจอ
+        ControlsEnabledFrame = Time.frameCount;
         SetPlayerControl(true);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -617,11 +819,11 @@ public class GameManager : MonoBehaviour
 
         if (collectedName == itemsToFind[currentIndex])
         {
-            if (ghost != null && ghostSpawnPoints.Length > currentIndex && ghostSpawnPoints[currentIndex] != null)
+            // ผีหันตาม (Ghost_Turning) ไปรอที่โถงลิฟต์ทุกครั้งที่เก็บของได้ (ยกเว้นชิ้นสุดท้าย ซึ่งมีผีไล่อยู่แล้ว)
+            if (ghost != null && currentIndex < itemsToFind.Length - 1)
             {
-                ghost.SetActive(true);
-                ghost.transform.position = ghostSpawnPoints[currentIndex].position;
-                ghost.transform.rotation = ghostSpawnPoints[currentIndex].rotation;
+                if (turningGhostRoutine != null) StopCoroutine(turningGhostRoutine);
+                turningGhostRoutine = StartCoroutine(ShowTurningGhost(currentIndex));
             }
 
             currentIndex++; 
@@ -645,18 +847,7 @@ public class GameManager : MonoBehaviour
             }
             else
             {
-                cornerMissionText.text = FixThaiText("ภารกิจ: <color=#FFD24D>หาทางออก!</color>\n"
-                    + "<size=70%><color=#C8C8C8>ของครบแล้ว รีบไปเปิดประตูทางออก</color></size>");
-                ShowCenterAlert(FixThaiText("ได้กุญแจแล้ว! รีบหนี!!"));
-                
-                // วนลูปปลดล็อกประตูทางออกทุกบาน (ทั้งซ้ายและขวา)
-                foreach (InteractableProp door in exitDoors)
-                {
-                    if (door != null)
-                    {
-                        door.isLocked = false; 
-                    }
-                }
+                UnlockExitAndShowEscapeMission(true);
             }
             
             return true; // <--- เก็บถูกชิ้น ส่งค่าบอกว่าสำเร็จ
@@ -665,8 +856,29 @@ public class GameManager : MonoBehaviour
         return false; // <--- ชื่อไม่ตรง หรือผิดลำดับ ส่งค่าบอกว่าไม่สำเร็จ
     }
 
+    // ของครบแล้ว: ปลดล็อกประตูทางออกทุกบาน (ทั้งซ้ายและขวา) และเปลี่ยนภารกิจเป็น "หาทางออก"
+    void UnlockExitAndShowEscapeMission(bool alert)
+    {
+        cornerMissionText.text = FixThaiText("ภารกิจ: <color=#FFD24D>หาทางออก!</color>\n"
+            + "<size=70%><color=#C8C8C8>ของครบแล้ว รีบไปเปิดประตูทางออก</color></size>");
+        if (alert) ShowCenterAlert(FixThaiText("ได้กุญแจแล้ว! รีบหนี!!"));
+
+        if (exitDoors == null) return;
+        foreach (InteractableProp door in exitDoors)
+            if (door != null) door.isLocked = false;
+    }
+
+    // ข้อความบนจอดำตอนเกิดใหม่ เช่น "ลองอีกครั้ง...\nชั้น 5: ลูกกุญแจ"
+    string RespawnText()
+    {
+        if (currentIndex >= itemsToFind.Length) return respawnMessage + "\nหาทางออก!";
+        int floor = FloorOf(currentIndex);
+        return respawnMessage + "\n" + (floor > 0 ? "ชั้น " + floor + ": " : "") + itemsToFind[currentIndex];
+    }
+
     void UpdateCornerMissionUI()
     {
+        if (currentIndex >= itemsToFind.Length) return; // เก็บครบแล้ว ภารกิจ "หาทางออก" ตั้งไว้แล้ว
         string hint = UseMobileControls ? "เล็งแล้วแตะปุ่ม \"เก็บ\"" : "เล็งแล้วกด E เพื่อเก็บ";
         int floor = FloorOf(currentIndex);
         if (floor > 0) hint = "อยู่ชั้น " + floor + " " + Glyph('·', "-") + " " + hint;

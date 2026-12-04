@@ -23,6 +23,10 @@ public class GhostHangTrigger : MonoBehaviour
 
     void Start()
     {
+        // เกิดใหม่หลังตาย: ของในตู้ถูกเก็บไปตั้งแต่ก่อนตาย (GameManager ซ่อนไว้ตั้งแต่ Awake)
+        // ถือว่าฉากผีนี้เล่นไปแล้ว ไม่ให้ผีพุ่งลงมาเองตอนเริ่มฉาก
+        if (itemInCabinet != null && !itemInCabinet.activeInHierarchy) isTriggered = true;
+
         // จดจำตำแหน่งที่ซ่อนอยู่บนฝ้า และคำนวณจุดที่ต้องพุ่งลงมา
         if (ceilingGhost != null)
         {

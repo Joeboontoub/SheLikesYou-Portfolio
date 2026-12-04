@@ -376,6 +376,29 @@ public class GameMenuUI : MonoBehaviour
         endingPrompt.gameObject.SetActive(true);
     }
 
+    // ================= เกิดใหม่หลังตาย =================
+    // จอดำพร้อมข้อความ ค้างไว้สักพัก แล้วค่อยๆ สว่างกลับเข้าเกม (ใช้จอดำเดียวกับฉากจบ, ข้อความต้องผ่าน FixThaiText มาแล้ว)
+    public System.Collections.IEnumerator PlayRespawn(string message, float hold = 1.8f, float fadeTime = 1.5f)
+    {
+        endingScreen.SetActive(true);
+        endingPrompt.gameObject.SetActive(false);
+        endingText.text = message;
+        endingText.maxVisibleCharacters = 99999;
+        endingGroup.alpha = 1f;
+        endingGroup.blocksRaycasts = false; // ไม่บังการคลิก/แตะปุ่มมือถือระหว่างจอค่อยๆ สว่าง
+
+        yield return new WaitForSecondsRealtime(hold);
+        for (float t = 0f; t < fadeTime; t += Time.unscaledDeltaTime)
+        {
+            endingGroup.alpha = 1f - t / fadeTime;
+            yield return null;
+        }
+
+        endingGroup.alpha = 1f;
+        endingGroup.blocksRaycasts = true;
+        endingScreen.SetActive(false);
+    }
+
     // ================= ออกจากเกม =================
     void BuildExitScreen()
     {

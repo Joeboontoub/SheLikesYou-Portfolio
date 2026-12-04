@@ -1,13 +1,15 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections;
+using StarterAssets;
 
 public class GhostKillPlayer : MonoBehaviour
 {
     [Header("ตั้งค่าการตาย (Jumpscare)")]
     public Transform playerCamera;
     public float stareTime = 2f;
-    public float shakeIntensity = 0.1f;
+    [Tooltip("ความแรงจอสั่นระหว่างผีจ้องหน้า (หน่วยเดียวกับ ScareFX: 0.11 ≈ ตอนเริ่มโดนจับ)")]
+    public float shakeIntensity = 0.11f;
     public bool isCeilingGhost = false;
     public GameObject jumpscareBackground; // แผ่นฉากหลังที่จะโผล่มา
     public AudioSource jumpscareSound; // ลำโพงเสียงตอนโดนจับ
@@ -44,7 +46,10 @@ public class GhostKillPlayer : MonoBehaviour
         }
         ScareFX.Hit(1.6f); // ขอบจอแดงมืดเต็มที่ + จอสั่นแรง
 
-        // หยุดผู้เล่น
+        // หยุดผู้เล่น: ปิดตัวควบคุมตัวละครด้วย ไม่งั้นมันยังสั่ง Move ใส่ CharacterController ที่ปิดแล้ว
+        // (warning ขึ้นทุกเฟรม) และผู้เล่นยังหมุนกล้องได้ระหว่างโดนจับ
+        var tpc = player.GetComponent<ThirdPersonController>();
+        if (tpc != null) tpc.enabled = false;
         var controller = player.GetComponent<CharacterController>();
         if (controller != null) controller.enabled = false;
 
@@ -59,7 +64,6 @@ public class GhostKillPlayer : MonoBehaviour
             jumpscareBackground.SetActive(true);
         }
 
-        Vector3 originalCamPos = playerCamera.localPosition;
         float timer = 0;
 
         while (timer < stareTime)
@@ -74,14 +78,25 @@ public class GhostKillPlayer : MonoBehaviour
                 transform.rotation *= Quaternion.Euler(0, 0, 180); 
             }
 
-            // กล้องสั่น
-            playerCamera.localPosition = originalCamPos + Random.insideUnitSphere * shakeIntensity;
+            // กล้องสั่นตลอดเวลาที่ผีจ้องหน้า: ทำผ่าน ScareFX ที่ขยับกล้องเฉพาะตอนเรนเดอร์
+            // (ถ้าขยับ playerCamera เอง CinemachineBrain จะเขียนทับทุกเฟรม กล้องจึงไม่สั่น)
+            ScareFX.Shake(shakeIntensity);
 
             timer += Time.deltaTime;
             yield return null;
         }
 
-        playerCamera.localPosition = originalCamPos;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        // เกิดใหม่ที่ชั้นที่กำลังหาของ (ไม่เริ่มเกมใหม่ทั้งหมด) และวางของที่ทำให้ผีตัวนี้ไล่คืนที่เดิม
+        if (GameManager.instance != null) GameManager.instance.RestartAfterDeath(FindChaseItemName());
+        else SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
+    // ของภารกิจที่ปลุกผีตัวนี้ให้ไล่ (ถ้ามี)
+    string FindChaseItemName()
+    {
+        foreach (var chase in FindObjectsByType<ChaseStartTrigger>(FindObjectsSortMode.None))
+            if (chase.ghost != null && (chase.ghost == gameObject || transform.IsChildOf(chase.ghost.transform)))
+                return chase.KeyQuestName;
+        return null;
     }
 }
