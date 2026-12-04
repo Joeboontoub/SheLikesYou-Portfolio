@@ -36,6 +36,10 @@ public class PlayerInteractor : MonoBehaviour
     float eatTimer;
 
     Texture2D dot;
+    // สร้างครั้งเดียว (เดิมสร้างใหม่ทุกครั้งที่วาด)
+    // NonSerialized: กัน Unity Editor บันทึก/โหลดค่านี้ตอน hot reload (จะได้ GUIStyle เปล่าที่ชิดซ้ายบนกลับมา)
+    [System.NonSerialized] GUIStyle promptStyle, promptShadow;
+    [System.NonSerialized] GUIContent promptContent;
     static readonly RaycastHit[] hits = new RaycastHit[16];
 
     void Start()
@@ -130,8 +134,16 @@ public class PlayerInteractor : MonoBehaviour
                     }
                     else
                     {
-                        // ถ้าหยิบผิดชิ้น หรือสะกดชื่อผิด ให้โชว์ข้อความเตือนกลางจอ
-                        GameManager.instance.ShowCenterAlert("ยังไม่ใช่ชิ้นนี้ หรือยังไม่ถึงเวลาเก็บ!");
+                        // ถ้าหยิบผิดชิ้น ให้บอกเลยว่าตอนนี้ต้องหาชิ้นไหน
+                        GameManager gm = GameManager.instance;
+                        string need = gm.CurrentItemName;
+                        // โทนเกมผี: บรรทัดแรกแดงเลือด, บรรทัดสองเทาหม่น, ชื่อของสีขาวกระดูก (ยังเด่นบนฉากมืด)
+                        const string blood = "<color=#C41E1E>";
+                        const string dim = "<color=#9E968C>";
+                        const string bone = "<color=#E8DCC8>";
+                        gm.ShowCenterAlert(gm.FixThaiText(need != null
+                            ? blood + "ยังไม่ใช่ชิ้นนี้...</color>\n" + dim + "ตอนนี้ต้องหา: </color>" + bone + need + "</color>"
+                            : blood + "ยังไม่ถึงเวลาเก็บชิ้นนี้...</color>"));
                     }
                 }
             }
@@ -293,25 +305,34 @@ public class PlayerInteractor : MonoBehaviour
                InteractableProp prop = exactTarget.GetComponent<InteractableProp>();
                 if (prop != null)
                 {
+                    // มือถือไม่มีปุ่ม E: บอกปุ่ม "เก็บ" บนจอแทน
+                    bool mobile = GameManager.instance != null && GameManager.instance.UseMobileControls;
                     string promptText = "";
-                    if (prop.isEdible) promptText = "กิน (E)";
-                    else if (prop.isQuestItem) promptText = "เก็บ (E)";
+                    if (prop.isEdible) promptText = mobile ? "แตะปุ่ม \"เก็บ\" เพื่อกิน" : "กิน (E)";
+                    else if (prop.isQuestItem) promptText = mobile ? "แตะปุ่ม \"เก็บ\"" : "เก็บ (E)";
 
                     if (promptText != "")
                     {
-                        GUIStyle style = new GUIStyle();
-                        style.fontSize = 24;
-                        style.normal.textColor = Color.yellow;
-                        style.alignment = TextAnchor.MiddleCenter;
-                        
-                        GUIStyle shadow = new GUIStyle(style);
-                        shadow.normal.textColor = Color.black;
-                        
-                        Rect rect = new Rect(0, Screen.height / 2f + 30f, Screen.width, 50);
-                        Rect shadowRect = new Rect(2, Screen.height / 2f + 32f, Screen.width, 50);
-                        
-                        GUI.Label(shadowRect, promptText, shadow);
-                        GUI.Label(rect, promptText, style);
+                        // ขนาดอ้างอิงจอสูง 1080 แล้วขยาย/ย่อตามจอจริง (เดิมคงที่ 24px จึงเล็กบนจอใหญ่)
+                        float k = Screen.height / 1080f;
+                        int size = Mathf.Max(16, Mathf.RoundToInt(38f * k));
+                        if (promptStyle == null) promptStyle = new GUIStyle();
+                        if (promptShadow == null) promptShadow = new GUIStyle();
+                        if (promptContent == null) promptContent = new GUIContent();
+
+                        // ตั้งค่าทุกครั้งที่วาด ไม่พึ่งค่าที่เก็บไว้ (กันป้ายไปชิดซ้ายถ้า style ถูกสร้างใหม่)
+                        promptStyle.alignment = promptShadow.alignment = TextAnchor.MiddleCenter;
+                        promptStyle.fontSize = promptShadow.fontSize = size;
+                        promptStyle.normal.textColor = Color.yellow;
+                        promptShadow.normal.textColor = Color.black;
+
+                        // วางขอบบนของข้อความไว้ใต้จุดแดงด้วยระยะคงที่ (ใช้ความสูงจริงของข้อความ)
+                        promptContent.text = promptText;
+                        float textH = promptStyle.CalcSize(promptContent).y;
+                        float top = Screen.height / 2f + dotSize / 2f + 18f * k;
+                        float off = Mathf.Max(1f, 2f * k);
+                        GUI.Label(new Rect(off, top + off, Screen.width, textH), promptContent, promptShadow);
+                        GUI.Label(new Rect(0, top, Screen.width, textH), promptContent, promptStyle);
                     }
                 }
             }
