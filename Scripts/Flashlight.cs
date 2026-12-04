@@ -3,7 +3,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 #endif
 
-[DefaultExecutionOrder(100)]
+// ต้องรันหลัง CinemachineBrain (ลำดับ 100) ที่ขยับกล้องใน LateUpdate ไม่งั้นไฟฉายจะหันตามกล้องของเฟรมก่อน
+// (เดิมตั้ง 100 เท่ากัน ลำดับระหว่างสองตัวจึงไม่แน่นอน)
+[DefaultExecutionOrder(200)]
 public class Flashlight : MonoBehaviour
 {
     public Light spot;               // Spot Light ของไฟฉาย

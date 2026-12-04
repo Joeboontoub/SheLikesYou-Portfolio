@@ -229,7 +229,8 @@ public AudioSource moveSound;      // เสียงลิฟต์เคลื
         transform.position = new Vector3(pos.x, newY, pos.z);
 
         // พาผู้เล่นเคลื่อนที่ไปพร้อมลิฟ
-        if (playerInside && playerController != null)
+        // ข้ามถ้า CharacterController ถูกปิด (เช่น โดนผีจับขณะอยู่ในลิฟต์) ไม่งั้น warning ขึ้นทุกเฟรม
+        if (playerInside && playerController != null && playerController.enabled)
             playerController.Move(Vector3.up * dy);
 
         if (Mathf.Approximately(newY, targetY))

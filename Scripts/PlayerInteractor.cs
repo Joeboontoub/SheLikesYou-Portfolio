@@ -30,6 +30,10 @@ public class PlayerInteractor : MonoBehaviour
     // สถานะถือของ
     Rigidbody grabbedRb;
     bool isGrabbing;
+    // ค่าเดิมของของที่ถือ เอาไว้คืนตอนปล่อย (เดิมตั้งเป็นค่าตายตัว ทับค่าที่ตั้งไว้ใน Inspector)
+    bool grabbedHadGravity;
+    float grabbedDamping;
+    RigidbodyConstraints grabbedConstraints;
 
     // สถานะกิน
     GameObject eatingObj;
@@ -63,6 +67,8 @@ public class PlayerInteractor : MonoBehaviour
     void Update()
     {
         if (Time.timeScale == 0f) return;
+        // เฟรมที่เพิ่งเริ่มเกม/เล่นต่อ: คลิกนั้นใช้กดเริ่มเกมไปแล้ว ไม่นำมาหยิบ/เปิดของซ้ำ
+        if (GameManager.instance != null && Time.frameCount <= GameManager.instance.ControlsEnabledFrame) return;
         // 1. ถ้ากำลังกินอยู่ ให้เล่นอนิเมชันเอาเข้าปากแล้วจบเลย
         if (eatingObj != null)
         {
@@ -204,6 +210,9 @@ public class PlayerInteractor : MonoBehaviour
     void StartGrab(Rigidbody rb)
     {
         grabbedRb = rb;
+        grabbedHadGravity = rb.useGravity;
+        grabbedDamping = rb.linearDamping;
+        grabbedConstraints = rb.constraints;
         grabbedRb.useGravity = false; // ปิดแรงโน้มถ่วงชั่วคราว
         grabbedRb.linearDamping = 10f;         // ทำให้เคลื่อนไหวหนืดๆ สมูทขึ้น
         grabbedRb.freezeRotation = true; // ไม่ให้ของหมุนมั่วตอนถือ
@@ -221,9 +230,9 @@ public class PlayerInteractor : MonoBehaviour
     {
         if (grabbedRb != null)
         {
-            grabbedRb.useGravity = true;
-            grabbedRb.linearDamping = 0f;
-            grabbedRb.freezeRotation = false;
+            grabbedRb.useGravity = grabbedHadGravity;
+            grabbedRb.linearDamping = grabbedDamping;
+            grabbedRb.constraints = grabbedConstraints;
         }
         isGrabbing = false;
         grabbedRb = null;

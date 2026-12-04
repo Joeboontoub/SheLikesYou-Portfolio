@@ -27,7 +27,7 @@ public class SheAppears : MonoBehaviour
 
     [Header("หายไปเมื่อ")]
     [Range(5f, 45f)] public float lookAngle = 18f;   // ผู้เล่นหันมามองใกล้แค่ไหนถึงนับว่า "เห็น"
-    public float vanishDelay = 0.25f;                // เห็นแล้วค้างไว้ให้ตกใจกี่วินาที
+    public float vanishDelay = 0.7f;                 // เห็นแล้วค้างไว้ให้ตกใจกี่วินาที (สั้นไปผู้เล่นหันมาไม่ทันเห็น)
     public float tooClose = 2f;                      // เดินเข้าใกล้เกินนี้ = หาย
     public float maxLifetime = 12f;                  // ไม่มีใครเห็น = หายเงียบๆ หลังกี่วินาที
 

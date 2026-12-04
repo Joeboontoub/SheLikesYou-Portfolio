@@ -6,6 +6,7 @@ using UnityEngine.UI;
 
 // เอฟเฟกต์ตอนผีโผล่ ใช้ร่วมกันทุกจุด (ไม่ต้องวางในฉาก ระบบสร้างตัวเองอัตโนมัติ)
 //   ScareFX.Hit(แรง)            -> จอสั่น + ขอบจอมืดแดงวูบ
+//   ScareFX.Shake(แรง)          -> จอสั่นอย่างเดียว (เรียกทุกเฟรมให้สั่นค้าง)
 //   ScareFX.FlickerNear(จุด, วิ) -> ไฟแถวนั้นกะพริบรัวๆ
 //   ScareFX.Quiet(วินาที)        -> เสียงบรรยากาศเงียบลงชั่วคราว (ความเงียบก่อนผีโผล่)
 //   ScareFX.PushQuiet/PopQuiet   -> เงียบตลอดช่วง (เช่น ตอนผีไล่)
@@ -13,6 +14,10 @@ public class ScareFX : MonoBehaviour
 {
     // ---------- เรียกใช้จากสคริปต์ผี ----------
     public static void Hit(float strength = 1f) { Get().DoHit(strength); }
+
+    // จอสั่นอย่างเดียว (ไม่มีขอบจอแดง) เรียกทุกเฟรมเพื่อให้สั่นค้างไว้ เช่น ตอนผีจ้องหน้า
+    // amount หน่วยเดียวกับ Hit: Hit(1) = 0.07, Hit(1.6) = 0.112
+    public static void Shake(float amount) { var fx = Get(); fx.shake = Mathf.Max(fx.shake, amount); }
 
     // สร้างระบบไว้ล่วงหน้า (เรียกตอนเริ่มเกม) กันภาพกระตุกตอนผีโผล่ครั้งแรก
     public static void Warmup() { Get(); }

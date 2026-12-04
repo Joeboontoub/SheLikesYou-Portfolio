@@ -19,8 +19,18 @@ public class ChaseStartTrigger : MonoBehaviour
     private bool quietPushed = false; // สั่งให้เสียงบรรยากาศเงียบอยู่หรือไม่
     private Transform player;
 
+    // ชื่อของภารกิจของกุญแจ (จำไว้ตั้งแต่เริ่ม เพราะพอหยิบแล้ว object ถูกลบ)
+    // ผีตัวนี้จับผู้เล่นได้ -> เกิดใหม่โดยวางของชิ้นนี้คืน ให้หยิบใหม่แล้วโดนไล่อีกรอบ
+    public string KeyQuestName { get; private set; }
+
     void Start()
     {
+        if (keyItem != null)
+        {
+            var prop = keyItem.GetComponent<InteractableProp>();
+            if (prop != null && prop.isQuestItem) KeyQuestName = prop.questItemName;
+        }
+
         // ค้นหาผู้เล่นอัตโนมัติ
         GameObject p = GameObject.FindGameObjectWithTag("Player");
         if (p != null) player = p.transform;
@@ -47,7 +57,7 @@ public class ChaseStartTrigger : MonoBehaviour
     {
         if (ghost != null)
         {
-            // 1. ย้ายผีไปรอที่ Point_Start
+            // 1. ย้ายผีไปรอที่จุดโผล่ (pointStart เช่น Point_ChaseStart)
             ghost.transform.position = pointStart.position;
             ghost.transform.rotation = pointStart.rotation;
             

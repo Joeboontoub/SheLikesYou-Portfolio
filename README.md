@@ -56,12 +56,14 @@
 - **ระบบโต้ตอบ** — ยิง Raycast จากกลางจอ คลิกเพื่อเปิดประตู/กดปุ่ม กดค้างเพื่อถือของ กด E เพื่อเก็บหรือกิน
 - **ลิฟต์ที่ทำงานได้จริง** — กดเรียกจากหน้าชั้นหรือกดในห้องลิฟต์ จอแสดงชั้นเปลี่ยนตามความสูงจริง ประตูปิดอัตโนมัติและรอถ้ามีผู้เล่นยืนขวาง
 - **ไฟฉาย** ที่หันตามมุมกล้อง
+- **เกิดใหม่หลังโดนจับ** — ไม่ต้องเริ่มเกมใหม่ทั้งหมด ฉากโหลดใหม่โดยเก็บของที่ได้ไว้ ผู้เล่นเกิดหน้าลิฟต์ของชั้นที่กำลังหา (คำนวณจากกรอบของบานประตูลิฟต์) และของชิ้นที่ทำให้ผีไล่จะกลับมาที่เดิม
 
 **AI ผีและการหลอก**
 - **ผีไล่ล่า** — เริ่มไล่เมื่อหยิบกุญแจ มีจุดเริ่ม จุดหนีถึงเส้นชัย และฉากโดนจับ (กล้องสั่น, เปลี่ยนแอนิเมชัน, ผีพุ่งเข้าหน้ากล้อง)
-- **ผีคลานบนเพดาน** — ล็อกความสูงติดฝ้าและหันหน้าแบบห้อยหัว (ใช้ `Quaternion.LookRotation` โดยกำหนดทิศ up เป็น `Vector3.down`)
+- **ผีคลานบนเพดาน** — ล็อกความสูงติดฝ้าและหันหน้าแบบห้อยหัว (ใช้ `Quaternion.LookRotation` โดยกำหนดทิศ up เป็น `Vector3.down`) หายไปเมื่อคลานมาถึงตัวผู้เล่น ผู้เล่นออกจากชั้น หรือครบ 30 วินาที
 - **ผีห้อยหัวจากเพดาน** — พุ่งทะลุฝ้าลงมาจ้องหน้าผู้เล่นแล้วกระชากกลับ
-- **"เธอ" โผล่ข้างหลังแบบสุ่ม** — เช็กว่าตำแหน่งที่จะโผล่มองเห็นได้ (ไม่มีผนังบัง) อยู่ชั้นเดียวกันและมีพื้นที่ว่าง เธอจะหายไปทันทีที่ผู้เล่นหันมาเห็น
+- **"เธอ" โผล่ข้างหลังแบบสุ่ม** — เช็กว่าตำแหน่งที่จะโผล่มองเห็นได้ (ไม่มีผนังบัง) อยู่ชั้นเดียวกันและมีพื้นที่ว่าง เธอจะหายไปไม่นานหลังผู้เล่นหันมาเห็น
+- **ผีรอที่โถงลิฟต์** — หลังเก็บของแต่ละชิ้น ผีจะไปยืนรอที่โถงลิฟต์ของชั้นนั้น โผล่เฉพาะตอนที่ผู้เล่นมองไม่เห็นจุดนั้นและไม่มีการหลอกอื่นกำลังเล่นอยู่ แล้วหายไปเมื่อผู้เล่นจ้องค้างหรือเดินเข้าใกล้
 - **ScareFX** — ระบบเอฟเฟกต์กลางที่ผีทุกตัวใช้ร่วมกัน ได้แก่ จอสั่น ขอบจอแดง ไฟกะพริบ และ "ความเงียบก่อนผีโผล่"
 
 **เสียงและบรรยากาศ**
@@ -109,7 +111,7 @@ Unity 6 · C# · Universal Render Pipeline (URP) · Cinemachine · Input System 
 | `GameMenuUI.cs`, `UIIconFactory.cs` | เมนูและ UI ที่สร้างด้วยโค้ด |
 | `PlayerInteractor.cs`, `InteractableProp.cs` | การโต้ตอบกับวัตถุ |
 | `ElevatorController.cs`, `ElevatorButton.cs`, `ElevatorDisplay.cs` | ระบบลิฟต์ |
-| `ChaseStartTrigger.cs`, `GhostCeilingChase.cs`, `GhostHangTrigger.cs`, `GhostWalkBy.cs`, `SheAppears.cs` | ผีและเหตุการณ์หลอก |
+| `ChaseStartTrigger.cs`, `GhostCeilingChase.cs`, `GhostHangTrigger.cs`, `GhostWalkBy.cs`, `SheAppears.cs`, `GhostVanishWhenSeen.cs` | ผีและเหตุการณ์หลอก |
 | `ScareFX.cs`, `AmbienceManager.cs` | เอฟเฟกต์และเสียงบรรยากาศ |
 | `MobileControls.cs`, `MobileInput.cs` | ปุ่มควบคุมบนมือถือ |
 
@@ -150,12 +152,14 @@ Along the way, "she" haunts you: dropping from the ceiling, crawling after you a
 - **Interaction system** — raycast from the screen center: click to open doors or press buttons, hold to carry objects, press E to pick up or eat.
 - **Working elevator** — call it from any floor or use the cabin panel. The floor display follows the cabin's real height, and the doors close automatically but wait while the player stands in the way.
 - **Flashlight** that follows the camera direction.
+- **Respawn after being caught** — no full restart. The scene reloads with the collected items kept, the player respawns in front of the elevator on the floor they are searching (placed from the elevator door panels' bounds), and the item that triggered the chase is put back.
 
 **Ghost AI & scares**
 - **Chase sequence** — triggered by picking up the key, with a start point, a finish line to escape to, and a caught sequence (camera shake, animation switch, ghost lunging at the camera).
-- **Ceiling crawler** — locked to the ceiling height and rotated upside-down toward the player (`Quaternion.LookRotation` with `Vector3.down` as the up vector).
+- **Ceiling crawler** — locked to the ceiling height and rotated upside-down toward the player (`Quaternion.LookRotation` with `Vector3.down` as the up vector). It vanishes when it reaches the player, when the player leaves the floor, or after 30 seconds.
 - **Ceiling drop** — bursts through the ceiling, hangs face-to-face with the player, then snaps back up.
-- **"She appears" behind you** — picks a random spawn behind the player that is in line of sight (no walls), on the same floor and has free space. She vanishes the moment the player turns to look.
+- **"She appears" behind you** — picks a random spawn behind the player that is in line of sight (no walls), on the same floor and has free space. She vanishes shortly after the player turns to look.
+- **Ghost in the elevator lobby** — after each item, a ghost waits in that floor's elevator lobby. It only appears while the player cannot see the spot and no other scare is playing, and vanishes when the player stares at it or walks up to it.
 - **ScareFX** — one shared effects system used by every ghost: screen shake, red vignette, light flicker and a "silence before the scare".
 
 **Audio & atmosphere**
@@ -203,7 +207,7 @@ The gameplay scripts are in [`Scripts/`](Scripts/), and the Editor tools are in 
 | `GameMenuUI.cs`, `UIIconFactory.cs` | Code-built menus and UI |
 | `PlayerInteractor.cs`, `InteractableProp.cs` | Object interaction |
 | `ElevatorController.cs`, `ElevatorButton.cs`, `ElevatorDisplay.cs` | Elevator system |
-| `ChaseStartTrigger.cs`, `GhostCeilingChase.cs`, `GhostHangTrigger.cs`, `GhostWalkBy.cs`, `SheAppears.cs` | Ghosts and scare events |
+| `ChaseStartTrigger.cs`, `GhostCeilingChase.cs`, `GhostHangTrigger.cs`, `GhostWalkBy.cs`, `SheAppears.cs`, `GhostVanishWhenSeen.cs` | Ghosts and scare events |
 | `ScareFX.cs`, `AmbienceManager.cs` | Effects and ambient audio |
 | `MobileControls.cs`, `MobileInput.cs` | Mobile on-screen controls |
 
