@@ -14,6 +14,10 @@
   &nbsp;·&nbsp;
   <a href="https://youtu.be/ygsUEgjmWmQ"><b>🎬 วิดีโอเกมเพลย์ / Gameplay video</b></a>
   &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">🤝 Contributing</a>
+  &nbsp;·&nbsp;
+  <a href="SECURITY.md">🔒 Security</a>
+  &nbsp;·&nbsp;
   <a href="#english">English ↓</a>
 </p>
 
@@ -23,6 +27,8 @@
   <img src="https://img.shields.io/badge/URP-render%20pipeline-444" alt="URP">
   <img src="https://img.shields.io/badge/WebGL-desktop%20%2B%20mobile-990000?logo=webgl" alt="WebGL">
   <img src="https://img.shields.io/badge/Firebase-Hosting-FFCA28?logo=firebase&logoColor=black" alt="Firebase Hosting">
+  <a href="https://github.com/Joeboontoub/SheLikesYou-Portfolio/actions/workflows/ci.yml"><img src="https://github.com/Joeboontoub/SheLikesYou-Portfolio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20(code)-blue" alt="License: MIT (code only)"></a>
 </p>
 
 ---
@@ -119,6 +125,10 @@ Unity 6 · C# · Universal Render Pipeline (URP) · Cinemachine · Input System 
 โมเดล 3D, texture, เสียง และฟอนต์ ใช้ asset จากผู้สร้างภายนอก (เช่น Unity Asset Store) ลิขสิทธิ์เป็นของเจ้าของแต่ละราย
 ส่วนการออกแบบเกม ฉาก ระบบเกมเพลย์ และโค้ด C# ใน `Scripts/` เป็นงานของโปรเจกต์นี้
 
+### สัญญาอนุญาต
+โค้ดใน `Scripts/` ใช้สัญญาอนุญาต [MIT](LICENSE) ส่วนชื่อเกม เนื้อเรื่อง ภาพใน `docs/` และ asset จากผู้สร้างภายนอกไม่อยู่ภายใต้สัญญานี้
+ถ้าอยากร่วมพัฒนา อ่าน [CONTRIBUTING.md](CONTRIBUTING.md) และแจ้งช่องโหว่ตาม [SECURITY.md](SECURITY.md)
+
 ---
 
 <a id="english"></a>
@@ -214,3 +224,7 @@ The gameplay scripts are in [`Scripts/`](Scripts/), and the Editor tools are in 
 ### Credits
 3D models, textures, sounds and fonts come from third-party creators (e.g. the Unity Asset Store) and remain the property of their respective owners.
 The game design, level design, gameplay systems and C# code in `Scripts/` are original work for this project.
+
+### License
+The code in `Scripts/` is under the [MIT License](LICENSE). The game's title, story, the images in `docs/` and third-party assets are not.
+To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md); to report a vulnerability, see [SECURITY.md](SECURITY.md).

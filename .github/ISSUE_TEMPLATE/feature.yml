@@ -1,0 +1,15 @@
+name: เสนอไอเดีย / Suggestion
+description: เสนอการปรับปรุงเกมหรือเอกสาร / Suggest an improvement to the game or the docs
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: ไอเดีย / Idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: ทำไม / Why
+      description: ช่วยผู้เล่นหรือผู้อ่านโค้ดอย่างไร / How it helps players or people reading the code

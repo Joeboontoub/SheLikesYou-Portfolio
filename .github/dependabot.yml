@@ -1,0 +1,10 @@
+# There are no packages in this repository (the Unity packages live in the private project),
+# so Dependabot only keeps the pinned GitHub Actions in CI up to date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
