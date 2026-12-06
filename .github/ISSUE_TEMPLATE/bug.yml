@@ -1,0 +1,40 @@
+name: แจ้งปัญหาในเกม / Bug report
+description: เกมทำงานผิดหรือเล่นต่อไม่ได้ / Something in the game is broken
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ขอบคุณที่แจ้ง เขียนภาษาไทยหรืออังกฤษก็ได้
+        Thanks for reporting. Thai or English is fine.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: เล่นบนอะไร / Platform
+      options:
+        - คอมพิวเตอร์ / Desktop browser
+        - มือถือ / Mobile browser
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: เบราว์เซอร์และอุปกรณ์ / Browser and device
+      placeholder: Chrome 140, iPhone 15
+  - type: textarea
+    id: what
+    attributes:
+      label: เกิดอะไรขึ้น และควรเป็นอย่างไร / What happened, and what should happen
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: ทำอย่างไรจึงเกิด / Steps to reproduce
+      placeholder: |
+        1. เก็บของชิ้นที่ 3 แล้วขึ้นลิฟต์ / Collect item 3 and take the elevator
+        2. ...
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: ภาพหน้าจอหรือวิดีโอ / Screenshot or video
