@@ -46,6 +46,11 @@ UnityEngine and the private project's assets); they are compiled and play-tested
 6. **Do not weaken the repository protection.** Keep CI least-privilege (`permissions: contents: read`), without
    secrets or deploy steps, keep actions pinned to full commit SHAs, and do not remove the `check-build` job,
    which the `main` ruleset requires. Why: the repository is public.
+7. **Ask the maintainer before anything hard to undo or visible to others**: pushing, force-pushing, deleting files
+   or branches, merging pull requests, and anything in the private Unity project or the deployed game.
+   Explain what will happen and wait for a yes; approval for one action does not cover the next.
+   Why: this public copy is what recruiters read, and a force push or a deleted branch can lose work that no new
+   commit brings back.
 
 ## Workflow
 
